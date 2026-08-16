@@ -1,16 +1,14 @@
 {
-"name": "Xxx",
+"name": "Steps",
 "publisher": "Pavel Machek",
-"short_description": "Xxx",
-"long_description": "Simple xxx app.",
-"icon_url": "https://apps.micropythonos.com/apps/cz.ucw.pavel.xxx/icons/cz.ucw.pavel.xxx_0.0.1_64x64.png",
-"download_url": "https://apps.micropythonos.com/apps/cz.ucw.pavel.xxx/mpks/cz.ucw.pavel.xxx_0.0.1.mpk",
-"fullname": "cz.ucw.pavel.xxx",
+"short_description": "Step counter",
+"long_description": "Simple step counting application.",
+"fullname": "cz.ucw.pavel.steps",
 "version": "0.0.1",
 "category": "utilities",
 "activities": [
     {
-      "entrypoint": "assets/main.py",
+      "entrypoint": "main.py",
       "classname": "Main",
       "intent_filters": [
         {
