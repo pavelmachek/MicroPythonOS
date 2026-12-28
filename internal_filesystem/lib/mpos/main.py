@@ -300,6 +300,8 @@ def detect_board():
             return None
 
         if is_esp32s3:
+            return "lilygo_t_deck_max"
+            
             if detect_d_shell():
                 return "d_shell"
 
