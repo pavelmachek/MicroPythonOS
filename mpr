@@ -1,0 +1,2 @@
+PATH=$PATH:/fast/pavel/.local/bin/
+mpremote $*

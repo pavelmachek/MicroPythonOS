@@ -1,0 +1,4 @@
+
+time nice ./scripts/build_mpos.sh esp32s3 && \
+  ~/misc/hw/tdeck/esptool --port /dev/ttyACM0 write_flash 0 /data/upy/MicroPythonOS/lvgl_micropython/build/lvgl_micropy_ESP32_GENERIC_S3-16.bin
+

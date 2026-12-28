@@ -595,7 +595,7 @@ if [ "$target" == "esp32" -o "$target" == "esp32s3" -o "$target" == "unphone" -o
             otasupport="" # too small for 2 OTA partitions + internal storage
         fi
         BOARD=ESP32_GENERIC_S3
-        BOARD_VARIANT=SPIRAM_OCT
+        BOARD_VARIANT=
         # These options disable hardware AES, SHA and MPI because they give warnings in QEMU: [AES] Error reading from GDMA buffer
         # There's a 25% https download speed penalty for this, but that's usually not the bottleneck.
         extra_configs="CONFIG_MBEDTLS_HARDWARE_AES=n CONFIG_MBEDTLS_HARDWARE_SHA=n CONFIG_MBEDTLS_HARDWARE_MPI=n CONFIG_LOG_MAXIMUM_EQUALS_DEFAULT=y CONFIG_ETH_ENABLED=n CONFIG_ETH_USE_SPI_ETHERNET=n CONFIG_ETH_SPI_ETHERNET_DM9051=n CONFIG_ETH_SPI_ETHERNET_W5500=n CONFIG_ETH_SPI_ETHERNET_KSZ8851SNL=n"
