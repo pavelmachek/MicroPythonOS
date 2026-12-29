@@ -16,6 +16,9 @@ import mpos.ui
 from mpos import AudioManager, BatteryManager, InputManager
 
 print("Hello Pavel, this is T-Deck")
+time.sleep(5)
+print("Boot delay, prints should now work")
+
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +115,78 @@ class Bq27220:
         print("Temperature", self.get_temperature())
 
 Bq27220(i2c_bus).summary()
+
+class Tca8418:
+    ADDR = 0x34
+
+    CFG = 0x01
+    INT_STAT = 0x02
+    KEY_LCK_EC = 0x03
+    KP_GPIO1 = 0x1D
+    KP_GPIO2 = 0x1E
+    KP_GPIO3 = 0x1F
+    KEY_EVENT_A = 0x04
+
+    def __init__(self, bus):
+        self.dev = i2c.I2C.Device(bus=bus, dev_id=self.ADDR, reg_bits=8)
+
+    def reg(self, a):
+        return self.dev.read_mem(a, 1)[0]
+
+    def set_reg(self, a, v):
+        self.dev.write_mem(a, bytes([v]))
+
+    def get_cfg(self):
+        return self.reg(self.CFG)
+
+    def get_int_stat(self):
+        return self.reg(self.INT_STAT)
+
+    def get_key_count(self):
+        return self.reg(self.KEY_LCK_EC) & 0x0F
+
+    def get_key_event(self):
+        return self.reg(self.KEY_EVENT_A)
+
+    def get_gpio(self):
+        return [
+            self.reg(self.KP_GPIO1),
+            self.reg(self.KP_GPIO2),
+            self.reg(self.KP_GPIO3)
+        ]
+
+    def init(self):
+        # Select R0-R3 and C0-C9
+        self.set_reg(self.KP_GPIO1, 0x0F)
+        self.set_reg(self.KP_GPIO2, 0xFF)
+        self.set_reg(self.KP_GPIO3, 0x03)
+
+        # Enable keypad events
+        self.set_reg(self.CFG, self.get_cfg() | 0x01)
+
+        # Clear pending interrupts (write 1 to clear)
+        self.set_reg(self.INT_STAT, 0x03)
+
+    def summary(self):
+        print("CFG:", hex(self.get_cfg()))
+        print("INT_STAT:", hex(self.get_int_stat()))
+        print("KEY_COUNT:", self.get_key_count())
+        print("KP_GPIO:", [hex(v) for v in self.get_gpio()])
+
+    def run(self):
+        while True:
+            v = self.reg(4)
+            if v == 0:
+                return
+            print("Have key down", v&128, "key", v&127)
+
+d = Tca8418(i2c_bus)
+d.init()
+d.summary()
+d.run()
+print("You can now try typing")
+time.sleep(10)
+d.run()
 
 import drivers.display.gdeq031t10
     
