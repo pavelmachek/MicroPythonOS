@@ -36,25 +36,145 @@ tft_cs = Pin(34, Pin.OUT, value=1)
 sdcard_cs = Pin(48, Pin.OUT, value=1)
 radio_cs = Pin(3, Pin.OUT, value=1)
 
+# spi is needed for sdcard below
+try:
+    spi_bus = machine.SPI.Bus(host=2, sck=36, mosi=33, miso=47)
+except Exception as error:
+    logger.error("Error initializing T-Deck SPI bus: %s", error)
+
 # === DISPLAY ===
+
+# FIXME: don't really need the lcd_bus?
+import lcd_bus
+display_bus = lcd_bus.SPIBus(
+    spi_bus=spi_bus,
+    freq=40000000,
+    dc=27,
+    cs=5,
+)
+
+print("fb: allocating")
+_BUFFER_SIZE = const(28800)
+flags = 0
 if False:
-    try:
-        spi_bus = machine.SPI.Bus(host=2, sck=36, mosi=33, miso=47)
-    except Exception as error:
-        logger.error("Error initializing T-Deck SPI bus: %s", error)
+    flags = lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA
+    fb1 = display_bus.allocate_framebuffer(_BUFFER_SIZE, flags)
+    fb2 = display_bus.allocate_framebuffer(_BUFFER_SIZE, flags)
+fb1 = bytearray(_BUFFER_SIZE)
+fb2 = bytearray(_BUFFER_SIZE)
 
-    display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, dc=35, cs=34, freq=80000000)
-    fb1 = display_bus.allocate_framebuffer(BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
-    fb2 = display_bus.allocate_framebuffer(BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
-    display = None
-    mpos.ui.main_display = display
-    #display.init(st7789.PROFILE_GENERIC)
-    #display.set_power(True)
-    #display.set_backlight(100)
+import mpos.ui
+import lvgl as lv
+import display_driver_framework
 
+STATE_HIGH = display_driver_framework.STATE_HIGH
+STATE_LOW = display_driver_framework.STATE_LOW
+STATE_PWM = display_driver_framework.STATE_PWM
+
+BYTE_ORDER_RGB = display_driver_framework.BYTE_ORDER_RGB
+BYTE_ORDER_BGR = display_driver_framework.BYTE_ORDER_BGR
+
+class _FakeDisplayBus:
+    def __init__(self, usb_dev):
+        self._callback = None
+
+    def allocate_framebuffer(self, size, flags):
+        return bytearray(size)
+
+    def free_framebuffer(self, fb):
+        return None
+
+    def init(self, *args, **kwargs):
+        return None
+
+    def tx_param(self, cmd, params=None):
+        return None
+
+    def rx_param(self, cmd, params):
+        return 0
+
+    def register_callback(self, callback):
+        self._callback = callback
+
+    def tx_color(self, cmd, data_view, x1, y1, x2, y2, rotation, last_update):
+        w = x2 - x1 + 1
+        h = y2 - y1 + 1
+        print("tx_color: ", x1, y1, x2, y2)
+	if self._callback is not None:
+            self._callback()
+
+class FakeDisplayDriver(display_driver_framework.DisplayDriver):
+    def __init__(
+        self,
+        usb_dev,
+        display_width,
+        display_height,
+        frame_buffer1=None,
+        frame_buffer2=None,
+        offset_x=0,
+        offset_y=0,
+        color_space=lv.COLOR_FORMAT.RGB565,  # NOQA
+    ):
+        if color_space != lv.COLOR_FORMAT.RGB565:  # NOQA
+            raise ValueError("FakeDisplayDriver only supports RGB565")
+        super().__init__(
+            data_bus=_FakeDisplayBus(usb_dev),
+            display_width=display_width,
+            display_height=display_height,
+            frame_buffer1=frame_buffer1,
+            frame_buffer2=frame_buffer2,
+            offset_x=offset_x,
+            offset_y=offset_y,
+            color_space=color_space,  # NOQA
+            _init_bus=True
+        )
+
+    def init(self, type=None):  # NOQA
+        self._initilized = True
+
+    def set_rotation(self, value):
+        print("set_rotation: xxx")
+        super().set_rotation(value)
+
+    def poll(self):
+        print("display: poll")
+
+print("Driver init")
+if True:
+    mpos.ui.main_display = FakeDisplayDriver(
+        None,
+        frame_buffer1=fb1,
+        frame_buffer2=fb2,
+        display_width=240,
+        display_height=240,
+        color_space=lv.COLOR_FORMAT.RGB565,
+    ) # triggers lv.init()
+
+mpos.ui.main_display.set_power(True)
+mpos.ui.main_display.set_backlight(100)
+    
+    
 # === TOUCH + KEYBOARD (shared I2C bus) ===
 i2c_bus = i2c.I2C.Bus(host=0, scl=14, sda=13, freq=400000, use_locks=False)
 print("Have i2c bus, scan", i2c_bus.scan())
+
+import pointer_framework
+
+class FakePointer(pointer_framework.PointerDriver):
+    def __init__(self):
+        super().__init__()
+
+    def get_touches(self):
+        return []
+
+    def get_touch_count(self):
+        return 0
+
+if True:
+    indev = FakePointer()
+from mpos import InputManager
+InputManager.register_indev(indev)
+
 
 touch = None
 if False:
