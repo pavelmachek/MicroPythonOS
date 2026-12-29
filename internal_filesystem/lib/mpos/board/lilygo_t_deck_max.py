@@ -66,6 +66,7 @@ fb2 = bytearray(_BUFFER_SIZE)
 import mpos.ui
 import lvgl as lv
 import display_driver_framework
+import drivers.display.gdeq031t10 as gd
 
 STATE_HIGH = display_driver_framework.STATE_HIGH
 STATE_LOW = display_driver_framework.STATE_LOW
@@ -100,6 +101,14 @@ class _FakeDisplayBus:
         w = x2 - x1 + 1
         h = y2 - y1 + 1
         print("tx_color: ", x1, y1, x2, y2)
+        for y in range(h):
+            for x in range(w):
+                i = y*w+x
+                # FIXME: i*2+1
+                v = data_view[i] & 3
+                if v > 3: v = 1
+                else: v = 0
+                gd.epd.pixel(x+x1,y+y1,v)
 	if self._callback is not None:
             self._callback()
 
@@ -307,7 +316,5 @@ d.run()
 print("You can now try typing")
 time.sleep(10)
 d.run()
-
-import drivers.display.gdeq031t10
     
 logger.info("LilyGO T-Deck%s initialized", " Max")
