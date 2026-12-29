@@ -89,27 +89,118 @@ display_bus = lcd_bus.SPIBus(
     cs=5,
 )
 
+print("fb: allocating")
 _BUFFER_SIZE = const(28800)
-fb1 = display_bus.allocate_framebuffer(_BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
-fb2 = display_bus.allocate_framebuffer(_BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
+flags = 0
+if False:
+    flags = lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA
+    fb1 = display_bus.allocate_framebuffer(_BUFFER_SIZE, flags)
+    fb2 = display_bus.allocate_framebuffer(_BUFFER_SIZE, flags)
+fb1 = bytearray(_BUFFER_SIZE)
+fb2 = bytearray(_BUFFER_SIZE)
 
-import drivers.display.st7789 as st7789
 import mpos.ui
 import lvgl as lv
-mpos.ui.main_display = st7789.ST7789(
-    data_bus=display_bus,
-    frame_buffer1=fb1,
-    frame_buffer2=fb2,
-    display_width=240,
-    display_height=240,
-    color_space=lv.COLOR_FORMAT.RGB565,
-    color_byte_order=st7789.BYTE_ORDER_BGR,
-    rgb565_byte_swap=True,
-    backlight_pin=12,
-    backlight_on_state=st7789.STATE_PWM,
-    offset_y=80
-) # triggers lv.init()
-mpos.ui.main_display.init(st7789.PROFILE_LEGACY)
+import display_driver_framework
+
+STATE_HIGH = display_driver_framework.STATE_HIGH
+STATE_LOW = display_driver_framework.STATE_LOW
+STATE_PWM = display_driver_framework.STATE_PWM
+
+BYTE_ORDER_RGB = display_driver_framework.BYTE_ORDER_RGB
+BYTE_ORDER_BGR = display_driver_framework.BYTE_ORDER_BGR
+
+class _FakeDisplayBus:
+    def __init__(self, usb_dev):
+        self._callback = None
+
+    def allocate_framebuffer(self, size, flags):
+        return bytearray(size)
+
+    def free_framebuffer(self, fb):
+        return None
+
+    def init(self, *args, **kwargs):
+        return None
+
+    def tx_param(self, cmd, params=None):
+        return None
+
+    def rx_param(self, cmd, params):
+        return 0
+
+    def register_callback(self, callback):
+        self._callback = callback
+
+    def tx_color(self, cmd, data_view, x1, y1, x2, y2, rotation, last_update):
+        w = x2 - x1 + 1
+        h = y2 - y1 + 1
+        print("tx_color: ", x1, y1, x2, y2)
+	if self._callback is not None:
+            self._callback()
+
+class FakeDisplayDriver(display_driver_framework.DisplayDriver):
+    def __init__(
+        self,
+        usb_dev,
+        display_width,
+        display_height,
+        frame_buffer1=None,
+        frame_buffer2=None,
+        offset_x=0,
+        offset_y=0,
+        color_space=lv.COLOR_FORMAT.RGB565,  # NOQA
+    ):
+        if color_space != lv.COLOR_FORMAT.RGB565:  # NOQA
+            raise ValueError("FakeDisplayDriver only supports RGB565")
+        super().__init__(
+            data_bus=_FakeDisplayBus(usb_dev),
+            display_width=display_width,
+            display_height=display_height,
+            frame_buffer1=frame_buffer1,
+            frame_buffer2=frame_buffer2,
+            offset_x=offset_x,
+            offset_y=offset_y,
+            color_space=color_space,  # NOQA
+            _init_bus=True
+        )
+
+    def init(self, type=None):  # NOQA
+        self._initilized = True
+
+    def set_rotation(self, value):
+        print("set_rotation: xxx")
+        super().set_rotation(value)
+
+    def poll(self):
+        print("display: poll")
+
+print("Driver init")
+if True:
+    mpos.ui.main_display = FakeDisplayDriver(
+        None,
+        frame_buffer1=fb1,
+        frame_buffer2=fb2,
+        display_width=240,
+        display_height=240,
+        color_space=lv.COLOR_FORMAT.RGB565,
+    ) # triggers lv.init()
+else:
+    import drivers.display.st7789 as st7789
+    mpos.ui.main_display = st7789.ST7789(
+        data_bus=display_bus,
+        frame_buffer1=fb1,
+        frame_buffer2=fb2,
+        display_width=240,
+        display_height=240,
+        color_space=lv.COLOR_FORMAT.RGB565,
+        color_byte_order=st7789.BYTE_ORDER_BGR,
+        rgb565_byte_swap=True,
+        backlight_pin=12,
+        backlight_on_state=st7789.STATE_PWM,
+        offset_y=80
+    ) # triggers lv.init()
+    mpos.ui.main_display.init(st7789.PROFILE_LEGACY)
 mpos.ui.main_display.set_power(True)
 mpos.ui.main_display.set_backlight(100)
 
