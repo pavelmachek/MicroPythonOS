@@ -209,7 +209,21 @@ import drivers.indev.ft6x36 as ft6x36
 touch_i2c_bus = i2c.I2C.Bus(host=1, sda=23, scl=32, freq=400000, use_locks=False)
 touch_dev = i2c.I2C.Device(bus=touch_i2c_bus, dev_id=ft6x36.I2C_ADDR, reg_bits=ft6x36.BITS)
 import pointer_framework
-indev = ft6x36.FT6x36(touch_dev, startup_rotation=pointer_framework.lv.DISPLAY_ROTATION._180)
+
+class FakePointer(pointer_framework.PointerDriver):
+    def __init__(self):
+        super().__init__()
+
+    def get_touches(self):
+        return []
+
+    def get_touch_count(self):
+        return 0
+
+if False:
+    indev = ft6x36.FT6x36(touch_dev, startup_rotation=pointer_framework.lv.DISPLAY_ROTATION._180)
+else:
+    indev = FakePointer()
 from mpos import InputManager
 InputManager.register_indev(indev)
 
