@@ -79,4 +79,40 @@ try:
 except Exception as error:
     logger.warning("T-Deck SD card init failed: %s", error)
 
+"""
+ES8311			0x18	Audio codec (ADC/DAC)
+CST3530 / CST328	0x1A	Capacitive touchscreen			lvgl_micropython/api_drivers/common_api_drivers/indev/cst328.py
+XL9555			0x20	16-bit GPIO expander
+BHI260AP		0x28	AI IMU (accelerometer/gyroscope)
+TCA8418			0x34	Keyboard matrix controller
+BQ27220			0x55	Battery fuel gauge
+DRV2605			0x5A	Haptic motor controller			./internal_filesystem/lib/drivers/haptic/drv2605.py
+SY6970			0x6A	Battery charger / power management
+"""
+
+# Battery
+
+b = i2c.I2C.Device(bus=i2c_bus, dev_id=0x55, reg_bits=8)
+print(b.read_mem(6, 2))
+print(b.read_mem(8, 2))
+
+class Bq27220:
+    def __init__(self, bus):
+        self.dev = i2c.I2C.Device(bus=bus, dev_id=0x55, reg_bits=8)
+
+    def reg(self, a):
+        d = self.dev.read_mem(a, 2)
+        return d[0] + 256*d[1]
+
+    def get_voltage(self): return self.reg(8) / 1000.
+    def get_temperature(self): return (self.reg(6) - 2730) / 10.
+
+    def summary(self):
+        print("Voltage", self.get_voltage())
+        print("Temperature", self.get_temperature())
+
+Bq27220(i2c_bus).summary()
+
+import drivers.display.gdeq031t10
+    
 logger.info("LilyGO T-Deck%s initialized", " Max")
