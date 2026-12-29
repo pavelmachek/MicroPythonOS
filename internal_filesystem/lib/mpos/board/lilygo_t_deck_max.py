@@ -34,19 +34,20 @@ sdcard_cs = Pin(48, Pin.OUT, value=1)
 radio_cs = Pin(3, Pin.OUT, value=1)
 
 # === DISPLAY ===
-try:
-    spi_bus = machine.SPI.Bus(host=2, sck=36, mosi=33, miso=47)
-except Exception as error:
-    logger.error("Error initializing T-Deck SPI bus: %s", error)
+if False:
+    try:
+        spi_bus = machine.SPI.Bus(host=2, sck=36, mosi=33, miso=47)
+    except Exception as error:
+        logger.error("Error initializing T-Deck SPI bus: %s", error)
 
-display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, dc=35, cs=34, freq=80000000)
-fb1 = display_bus.allocate_framebuffer(BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
-fb2 = display_bus.allocate_framebuffer(BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
-display = None
-mpos.ui.main_display = display
-#display.init(st7789.PROFILE_GENERIC)
-#display.set_power(True)
-#display.set_backlight(100)
+    display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, dc=35, cs=34, freq=80000000)
+    fb1 = display_bus.allocate_framebuffer(BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
+    fb2 = display_bus.allocate_framebuffer(BUFFER_SIZE, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
+    display = None
+    mpos.ui.main_display = display
+    #display.init(st7789.PROFILE_GENERIC)
+    #display.set_power(True)
+    #display.set_backlight(100)
 
 # === TOUCH + KEYBOARD (shared I2C bus) ===
 i2c_bus = i2c.I2C.Bus(host=0, scl=14, sda=13, freq=400000, use_locks=False)
