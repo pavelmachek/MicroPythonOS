@@ -5,6 +5,7 @@
 import time
 from machine import Pin, SPI
 import machine
+import random
 
 
 class GDeq:
@@ -195,6 +196,13 @@ class GDeq:
             for xx in range(x, x + w):
                 self.pixel(xx, yy, color)
 
+    def random_rect(self, x, y, w, h):
+        for yy in range(y, y + h):
+            white_chance = 1.0 - (yy - y) / max(1, h - 1)
+
+            for xx in range(x, x + w):
+                color = 1 if random.random() < white_chance else 0
+                self.pixel(xx, yy, color)
     # --------------------------------------------------
     # Framebuffer transfer
     # --------------------------------------------------
@@ -231,7 +239,6 @@ class GDeq:
 sd_cs = Pin(48, Pin.OUT, value=1)
 lora_cs = Pin(3, Pin.OUT, value=1)
 
-
 spi_bus = machine.SPI.Bus(host=2, sck=36, mosi=33, miso=47)
 spi = SPI.Device(spi_bus=spi_bus, cs=34, freq=10_000_000)
 
@@ -241,10 +248,12 @@ epd = GDeq(spi)
 # Example
 # ======================================================
 
-epd.fill(1)
-
-epd.rect(140, 30, 40, 180, 0)
-epd.rect(60, 100, 200, 40, 0)
+if False:
+    epd.fill(1)
+    epd.rect(140, 30, 40, 180, 0)
+    epd.rect(60, 100, 200, 40, 0)
+else:
+    epd.random_rect(0, 0, 240, 320)
 
 epd.run()
 
