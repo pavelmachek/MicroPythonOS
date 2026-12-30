@@ -104,7 +104,11 @@ class _FakeDisplayBus:
         for y in range(h):
             for x in range(w):
                 i = y*w+x
-                v = data_view[i*2+1] & 0x84
+                if False:
+                    v = data_view[i*2+1] & 0x84
+                else:
+                    i = i // 8
+                    v = data_view[i] & 1
                 if v > 0: v = 1
                 gd.epd.pixel(x+x1,y+y1,v)
         #gd.epd.run()
@@ -123,8 +127,6 @@ class FakeDisplayDriver(display_driver_framework.DisplayDriver):
         offset_y=0,
         color_space=lv.COLOR_FORMAT.RGB565,  # NOQA
     ):
-        if color_space != lv.COLOR_FORMAT.RGB565:  # NOQA
-            raise ValueError("FakeDisplayDriver only supports RGB565")
         super().__init__(
             data_bus=_FakeDisplayBus(usb_dev),
             display_width=display_width,
@@ -155,7 +157,7 @@ if True:
         frame_buffer2=fb2,
         display_width=240,
         display_height=240,
-        color_space=lv.COLOR_FORMAT.RGB565,
+        color_space=lv.COLOR_FORMAT.I1,
     ) # triggers lv.init()
 
 mpos.ui.main_display.set_power(True)
