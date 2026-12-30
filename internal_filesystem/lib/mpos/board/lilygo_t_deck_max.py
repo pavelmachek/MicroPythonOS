@@ -104,11 +104,10 @@ class _FakeDisplayBus:
         for y in range(h):
             for x in range(w):
                 i = y*w+x
-                # FIXME: i*2+1
-                v = data_view[i] & 3
-                if v > 3: v = 1
-                else: v = 0
+                v = data_view[i*2+1] & 0x84
+                if v > 0: v = 1
                 gd.epd.pixel(x+x1,y+y1,v)
+        #gd.epd.run()
 	if self._callback is not None:
             self._callback()
 
