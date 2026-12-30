@@ -2,6 +2,10 @@
 #
 # Adapted from lilygo_t_deck.py by Pavel Machek.
 
+"""
+import drivers.display.gdeq031t10 as gd
+gd.epd.run()
+"""
 
 import logging
 import time
@@ -146,6 +150,67 @@ mpos.ui.main_display.set_backlight(100)
 i2c_bus = i2c.I2C.Bus(host=0, scl=14, sda=13, freq=400000, use_locks=False)
 print("Have i2c bus, scan", i2c_bus.scan())
 
+class XL9555:
+    INPUT_PORT_0  = 0x00
+    INPUT_PORT_1  = 0x01
+    OUTPUT_PORT_0 = 0x02
+    OUTPUT_PORT_1 = 0x03
+    POLARITY_0    = 0x04
+    POLARITY_1    = 0x05
+    CONFIG_0      = 0x06
+    CONFIG_1      = 0x07
+
+    def __init__(self, bus, addr=0x20):
+        self.dev = i2c.I2C.Device(bus=bus, dev_id=addr, reg_bits=8)
+
+    def read_reg(self, reg):
+        return self.dev.read_mem(reg, 1)[0]
+
+    def write_reg(self, reg, value):
+        self.dev.write_mem(reg, bytes([value & 0xFF]))
+
+    def pin_mode(self, pin, mode):
+        reg = self.CONFIG_0 if pin < 8 else self.CONFIG_1
+        bit = pin % 8
+
+        value = self.read_reg(reg)
+
+        if mode == "input":
+            value |= (1 << bit)
+        else:
+            value &= ~(1 << bit)
+
+        self.write_reg(reg, value)
+
+    def digital_write(self, pin, value):
+        reg = self.OUTPUT_PORT_0 if pin < 8 else self.OUTPUT_PORT_1
+        bit = pin % 8
+
+        current = self.read_reg(reg)
+
+        if value:
+            current |= (1 << bit)
+        else:
+            current &= ~(1 << bit)
+
+        self.write_reg(reg, current)
+
+    def digital_read(self, pin):
+        reg = self.INPUT_PORT_0 if pin < 8 else self.INPUT_PORT_1
+        bit = pin % 8
+
+        return (self.read_reg(reg) >> bit) & 1
+
+xl = XL9555(i2c_bus)
+# Disable reset for touchscreen
+i2c_bus.writeto_mem(0x20, 6, b'\0\0')
+i2c_bus.writeto_mem(0x20, 2, b'\x80\x02')
+
+print("XL9555 CONFIG0:", hex(xl.read_reg(0x06)))
+print("XL9555 CONFIG1:", hex(xl.read_reg(0x07)))
+print("XL9555 OUTPUT0:", hex(xl.read_reg(0x02)))
+
+    
 import pointer_framework
 
 class FakePointer(pointer_framework.PointerDriver):
@@ -160,175 +225,96 @@ class FakePointer(pointer_framework.PointerDriver):
 
 from mpos import InputManager
 
-touch = None
-#import drivers.indev.cst328 as cst328
+class CST3530(pointer_framework.PointerDriver):
 
-# inline: cst328
-# Copyright (c) 2024 - 2025 Kevin G. Schlosser
-
-
-
-I2C_ADDR = 0x1A
-BITS = 16
-
-# 4 byte read
-# PROJECT_ID = byte2 << 8 | byte3
-# CHIP_TYPE = byte0 << 8 | byte1
-_ID_REG = const(0xD204)
-
-# BYTE 3:FW_MAJOR
-# BYTE 2:FW_MINOR
-# BYTE 1 ~ BYTE 0:FW_BUILD
-# 4 byte read
-# MAJOR = byte0
-# MINOR = byte1
-# MICRO = byte2 << 8 | byte3
-_FW_VERSION_REG = const(0xD208)
-
-
-_MODE_NORMAL_REG = const(0xD109)
-
-
-# touch information register
-# MODE_NORMAL
-# BYTE0:
-# BITS 0 - 3: Touch state (0x06) == touched
-# BITS 4 - 7: N/A
-
-# BYTE1, BYTE2, BYTE3
-# BYTE1: BIT 7 ~ BIT 0: X high 8 bits
-# BYTE2: BIT 7 ~ BIT 0: Y high 8 bits
-# BYTE3: BITS 0 - 3: Y low 4 bits, BITS 4 - 7 X low 4 bits
-# x = BYTE1 << 4 | BYTE3 >> 4
-# y = BYTE2 << 4 | BYTE3 & 0x0F
-
-# BYTE4:
-# BITS 0 - 7: Touch pressure
-
-# BYTE5:
-# BITS 0 - 3: Finger count
-# BITS 4 - 7: N/A
-_TOUCH_DATA_REG = const(0xD000)
-_TOUCH_STATE_MASK = const(0x0F)
-_TOUCH_STATE_PRESSED = const(0x06)
-_TOUCH_COUNT_MASK = const(0x0F)
-
-
-class CST328(pointer_framework.PointerDriver):
-
-    def _read_reg(self, reg, num_bytes):
-        self._tx_buf[0] = reg >> 8
-        self._tx_buf[1] = reg & 0xFF
-
-        self._rx_buf[:num_bytes] = bytearray([0x00] * num_bytes)
-
-        self._device.write_readinto(self._tx_mv[:2], self._rx_mv[:num_bytes])
-
-    def _write_reg(self, reg, value=None):
-        self._tx_buf[0] = reg >> 8
-        self._tx_buf[1] = reg & 0xFF
-
-        if value is None:
-            self._device.write(self._tx_mv[:2])
-        else:
-            self._tx_buf[2] = value
-            self._device.write(self._tx_mv[:3])
+    _TOUCH_DATA_REG = 0xD0070000
 
     def __init__(
         self,
         device,
+        bus, # FIXME: this is a hack
         reset_pin=None,
         touch_cal=None,
-        startup_rotation=pointer_framework.lv.DISPLAY_ROTATION._0,  # NOQA
+        startup_rotation=pointer_framework.lv.DISPLAY_ROTATION._0,
         debug=False
     ):
-        self._tx_buf = bytearray(3)
-        self._tx_mv = memoryview(self._tx_buf)
-        self._rx_buf = bytearray(6)
-        self._rx_mv = memoryview(self._rx_buf)
-
-        self._device = device
-
-        if not isinstance(reset_pin, int):
-            self._reset_pin = reset_pin
-        else:
-            self._reset_pin = machine.Pin(reset_pin, machine.Pin.OUT)
-
-        if self._reset_pin:
-            self._reset_pin.value(1)
-
-        self.hw_reset()
-
-        self._read_reg(_ID_REG, 4)
-        chip_id = (self._rx_buf[0] << 8) | self._rx_buf[1]
-        project_id = (self._rx_buf[2] << 8) | self._rx_buf[3]
-
-        print(f'Chip ID: 0x{hex(chip_id)[2:].upper()}')
-        print(f'Proj ID: 0x{hex(project_id)[2:].upper()}')
-
-        self._read_reg(_FW_VERSION_REG, 4)
-        version = f'{self._rx_buf[0]}.{self._rx_buf[1]}.{(self._rx_buf[2] << 8) | self._rx_buf[3]}'
-        print('FW Version:', version)
-
-        self._write_reg(_MODE_NORMAL_REG)
-
-        self._touch_thresh = 10
-
         super().__init__(
-            touch_cal=touch_cal, startup_rotation=startup_rotation, debug=debug
+            touch_cal=touch_cal,
+            startup_rotation=startup_rotation,
+            debug=debug
         )
 
-    @property
-    def touch_threshold(self):
-        return self._touch_thresh
+        self.device = device
+        self.bus = bus
+        self._rx_buf = bytearray(9)
+        self.debug = debug
 
-    @touch_threshold.setter
-    def touch_threshold(self, value):
-        if value < 1:
-            value = 1
-        elif value > 255:
-            value = 255
-        self._touch_thresh = value
+    def _read_reg(self, command, length):
+        cmd = bytes([
+            (command >> 24) & 0xFF,
+            (command >> 16) & 0xFF,
+            (command >> 8) & 0xFF,
+            command & 0xFF
+        ])
 
-    def hw_reset(self):
-        if self._reset_pin is None:
-            return
+        self.bus.writeto(0x1A, cmd)
+        time.sleep_ms(5)
 
-        self._reset_pin(0)
-        time.sleep_ms(1)  # NOQA
-        self._reset_pin(1)
-        time.sleep_ms(50)  # NOQA
+        return self.bus.readfrom(0x1A, length)
 
     def _get_coords(self):
-        self._read_reg(_TOUCH_DATA_REG, 6)
+        if self.debug:
+            print("ts: poll")
+        nothing = self.RELEASED, 0, 0
+        try:
+            d = self._read_reg(self._TOUCH_DATA_REG, 9)
 
-        touch_count = self._rx_buf[5] & _TOUCH_COUNT_MASK
-        if touch_count:
-            if self._rx_buf[0] & _TOUCH_STATE_MASK == _TOUCH_STATE_PRESSED:
-                state = self.PRESSED
+            checksum = (0x55 + sum(d[4:9])) & 0xFFFF
+            received = d[0] | (d[1] << 8)
 
-                if self._rx_buf[4] < self._touch_thresh:
-                    return None
-            else:
-                state = self.RELEASED
+            ok = checksum == received
+            if not ok:
+                return nothing
 
-            x = (self._rx_buf[1] << 4) | (self._rx_buf[3] >> 4)
-            y = (self._rx_buf[2] << 4) | (self._rx_buf[3] & 0x0F)
+            if d[2] != 0xff:
+                return nothing
 
-            return state, x, y
+            if d[3] != 0x01:
+                return nothing
 
+            if d[8] != 0x20:
+                return nothing
+
+            x = d[4] | ((d[7] & 0x0F) << 8)
+            y = d[5] | ((d[7] & 0xF0) << 4)
+
+            if self.debug:
+                print(
+                    " ".join("%02X" % b for b in d),
+                    "%-3s" % ("ok" if ok else "BAD"),
+                    "%5d %5d" % (x, y)
+                )
+
+            return self.PRESSED, x, y
+
+        except Exception as e:
+            if self.debug:
+                print("CST3530:", e)
+            return nothing
+
+touch = None
 print("Touch init")
 if True:
     try:
         print("Touch device: i2c")
-        touch_device = i2c.I2C.Device(bus=i2c_bus, dev_id=0x1a, reg_bits=8)
+        touch_device = i2c.I2C.Device(bus=i2c_bus, dev_id=0x1a, reg_bits=16)
         print("Touch device: cst")
-        touch = CST328(device=touch_device, debug=True)
+        touch = CST3530(device=touch_device, bus=i2c_bus, debug=True)
         print("Touch device: register")
         InputManager.register_indev(touch)
         print("Touch device: ok")
     except OSError as error:
-        if __debug__: logger.debug("T-Deck CST328 not at 0x%02x: %s", touch_address, error)
+        if __debug__: logger.debug("T-Deck CST3530 not at 0x%02x: %s", touch_address, error)
 if touch is None:
     logger.warning("T-Deck touch unavailable")
     print("T-Deck touch unavailable")
@@ -350,7 +336,7 @@ except Exception as error:
 
 """
 ES8311			0x18	Audio codec (ADC/DAC)
-CST3530 / CST328	0x1A	Capacitive touchscreen			lvgl_micropython/api_drivers/common_api_drivers/indev/cst328.py
+CST3530 / CST328	0x1A	Capacitive touchscreen			
 XL9555			0x20	16-bit GPIO expander
 BHI260AP		0x28	AI IMU (accelerometer/gyroscope)
 TCA8418			0x34	Keyboard matrix controller
@@ -381,6 +367,7 @@ class Bq27220:
         print("Temperature", self.get_temperature())
 
 Bq27220(i2c_bus).summary()
+
 
 class Tca8418:
     ADDR = 0x34
