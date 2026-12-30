@@ -263,8 +263,6 @@ class CST3530(pointer_framework.PointerDriver):
         return self.bus.readfrom(0x1A, length)
 
     def _get_coords(self):
-        if self.debug:
-            print("ts: poll")
         nothing = self.RELEASED, 0, 0
         try:
             d = self._read_reg(self._TOUCH_DATA_REG, 9)
