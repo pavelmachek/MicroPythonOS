@@ -44,22 +44,9 @@ except Exception as error:
 
 # === DISPLAY ===
 
-# FIXME: don't really need the lcd_bus?
-import lcd_bus
-display_bus = lcd_bus.SPIBus(
-    spi_bus=spi_bus,
-    freq=40000000,
-    dc=27,
-    cs=5,
-)
-
 print("fb: allocating")
 _BUFFER_SIZE = const(28800)
 flags = 0
-if False:
-    flags = lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA
-    fb1 = display_bus.allocate_framebuffer(_BUFFER_SIZE, flags)
-    fb2 = display_bus.allocate_framebuffer(_BUFFER_SIZE, flags)
 fb1 = bytearray(_BUFFER_SIZE)
 fb2 = bytearray(_BUFFER_SIZE)
 
@@ -107,8 +94,10 @@ class _FakeDisplayBus:
                 if False:
                     v = data_view[i*2+1] & 0x84
                 else:
+                    j = i % 8
                     i = i // 8
-                    v = data_view[i] & 1
+                    v = data_view[i]
+                    v = v & (0x80 >> j)
                 if v > 0: v = 1
                 gd.epd.pixel(x+x1,y+y1,v)
         #gd.epd.run()
