@@ -28,7 +28,10 @@ logger = logging.getLogger(__name__)
 
 WIDTH = 240
 HEIGHT = 320
-BUFFER_SIZE = HEIGHT * WIDTH // 8
+if False: # i1
+    BUFFER_SIZE = HEIGHT * WIDTH // 8
+if True: # rgb565
+    BUFFER_SIZE = HEIGHT * WIDTH * 2
 
 # === POWER ===
 # Every device on the shared SPI bus must be deselected before the bus is used.
@@ -54,6 +57,7 @@ import mpos.ui
 import lvgl as lv
 import display_driver_framework
 import drivers.display.gdeq031t10 as gd
+import random
 
 class _FakeDisplayBus:
     def __init__(self, usb_dev):
@@ -84,9 +88,11 @@ class _FakeDisplayBus:
         for y in range(h):
             for x in range(w):
                 i = y*w+x
-                if False:
-                    v = data_view[i*2+1] & 0x84
-                else:
+                if True: # rgb565
+                    v = data_view[i*2+1] >> 3
+                    if random.random() * 32 > v:
+                        v = 0
+                if False: # i1
                     j = i % 8
                     i = i // 8
                     v = data_view[i]
@@ -139,7 +145,7 @@ if True:
         frame_buffer2=fb2,
         display_width=240,
         display_height=240,
-        color_space=lv.COLOR_FORMAT.I1,
+        color_space=lv.COLOR_FORMAT.RGB565,
     ) # triggers lv.init()
 
 mpos.ui.main_display.set_power(True)
