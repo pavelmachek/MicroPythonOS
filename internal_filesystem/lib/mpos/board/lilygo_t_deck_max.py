@@ -151,8 +151,8 @@ if True:
         None,
         frame_buffer1=fb1,
         frame_buffer2=fb2,
-        display_width=240,
-        display_height=240,
+        display_width=WIDTH,
+        display_height=HEIGHT,
         color_space=cs,
     ) # triggers lv.init()
 
