@@ -73,13 +73,16 @@ class AppearanceManager:
         # Get the display driver from the active screen
         screen = lv.screen_active()
         disp = screen.get_display()
-        lv.theme_default_init(
-            disp,
-            primary_color,
-            lv.color_hex(0xFBDC05),  # Accent color (yellow)
-            theme_dark_bool,
-            lv.font_montserrat_12
-        )
+        # ./lvgl_micropython/lib/lv_conf.h
+        # #define LV_USE_THEME_MONO 1
+        if False:
+            lv.theme_default_init(
+                disp,
+                primary_color,
+                lv.color_hex(0xFBDC05),  # Accent color (yellow)
+                theme_dark_bool,
+                lv.font_montserrat_12
+            )
         # Reset keyboard button fix style so it's recreated with new theme colors
         cls._keyboard_button_fix_style = None
         
