@@ -28,9 +28,10 @@ logger = logging.getLogger(__name__)
 
 WIDTH = 240
 HEIGHT = 320
-if False: # i1
+USE_I1 = False
+if USE_I1:
     BUFFER_SIZE = HEIGHT * WIDTH // 8
-if True: # rgb565
+else: # rgb565
     BUFFER_SIZE = HEIGHT * WIDTH * 2
 
 # === POWER ===
@@ -88,15 +89,19 @@ class _FakeDisplayBus:
         for y in range(h):
             for x in range(w):
                 i = y*w+x
-                if True: # rgb565
-                    v = data_view[i*2+1] >> 3
-                    if random.random() * 32 > v:
-                        v = 0
-                if False: # i1
+                if USE_I1: # i1
                     j = i % 8
                     i = i // 8
                     v = data_view[i]
                     v = v & (0x80 >> j)
+                elif False: # rgb565
+                    v = data_view[i*2+1] >> 3
+                    if random.random() * 32 > v:
+                        v = 0
+                else:
+                    v = data_view[i*2+1] & 7
+                    if random.random() * 6 > v:
+                        v = 0
                 if v > 0: v = 1
                 gd.epd.pixel(x+x1,y+y1,v)
         #gd.epd.run()
@@ -139,13 +144,16 @@ class FakeDisplayDriver(display_driver_framework.DisplayDriver):
 
 print("Driver init")
 if True:
+    cs = color_space=lv.COLOR_FORMAT.RGB565
+    if USE_I1:
+        cs = color_space=lv.COLOR_FORMAT.I1
     mpos.ui.main_display = FakeDisplayDriver(
         None,
         frame_buffer1=fb1,
         frame_buffer2=fb2,
         display_width=240,
         display_height=240,
-        color_space=lv.COLOR_FORMAT.RGB565,
+        color_space=cs,
     ) # triggers lv.init()
 
 mpos.ui.main_display.set_power(True)
