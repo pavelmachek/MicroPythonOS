@@ -5,7 +5,6 @@ import math
 
 from mpos import Activity, BatteryManager
 
-
 # --------------------------------
 # CONFIGURATION
 # --------------------------------
@@ -19,17 +18,13 @@ WHITE = 0xF4F6FA
 GREY = 0x8995A5
 ORANGE = 0xF6B76A
 
-print("main is being imported")
-
 # --------------------------------
 # SOLAR CALCULATIONS
 # --------------------------------
 
 def solar_event(year, month, day, sunrise=True):
-
     # Day of year
-    days = [31, 28, 31, 30, 31, 30,
-            31, 31, 30, 31, 30, 31]
+    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
     if year % 4 == 0:
         days[1] = 29
@@ -44,28 +39,21 @@ def solar_event(year, month, day, sunrise=True):
     # Equation of time (minutes)
     eqtime = 229.18 * (
         0.000075
-        + 0.001868 * math.cos(gamma)
-        - 0.032077 * math.sin(gamma)
-        - 0.014615 * math.cos(2 * gamma)
-        - 0.040849 * math.sin(2 * gamma)
+        + 0.001868 * math.cos(gamma) - 0.032077 * math.sin(gamma)
+        - 0.014615 * math.cos(2 * gamma) - 0.040849 * math.sin(2 * gamma)
     )
 
     # Solar declination
     decl = (
         0.006918
-        - 0.399912 * math.cos(gamma)
-        + 0.070257 * math.sin(gamma)
-        - 0.006758 * math.cos(2 * gamma)
-        + 0.000907 * math.sin(2 * gamma)
-        - 0.002697 * math.cos(3 * gamma)
-        + 0.00148 * math.sin(3 * gamma)
+        - 0.399912 * math.cos(gamma) + 0.070257 * math.sin(gamma)
+        - 0.006758 * math.cos(2 * gamma) + 0.000907 * math.sin(2 * gamma)
+        - 0.002697 * math.cos(3 * gamma) + 0.00148 * math.sin(3 * gamma)
     )
 
     lat = math.radians(LATITUDE)
 
-    cos_hour = (
-        -math.tan(lat) * math.tan(decl)
-    )
+    cos_hour = (-math.tan(lat) * math.tan(decl))
 
     # Polar day/night
     if cos_hour > 1 or cos_hour < -1:
@@ -75,39 +63,26 @@ def solar_event(year, month, day, sunrise=True):
 
     # UTC sunrise or sunset
     if sunrise:
-        utc_minutes = (
-            720 - 4 * (LONGITUDE + hour_angle) - eqtime
-        )
+        utc_minutes = ( 720 - 4 * (LONGITUDE + hour_angle) - eqtime )
     else:
-        utc_minutes = (
-            720 - 4 * (LONGITUDE - hour_angle) - eqtime
-        )
+        utc_minutes = ( 720 - 4 * (LONGITUDE - hour_angle) - eqtime )
 
     # Determine local UTC offset, including DST
     utc_now = time.time()
-
-    local_offset = (
-        time.mktime(time.localtime(utc_now))
-        - time.mktime(time.gmtime(utc_now))
-    ) / 60
-
+    local_offset = (time.mktime(time.localtime(utc_now)) - time.mktime(time.gmtime(utc_now))) / 60
     local_minutes = utc_minutes + local_offset
 
     return int(local_minutes) % 1440
 
 
 def next_solar_event():
-
     now = time.localtime()
-
     sunrise = solar_event(
         now[0], now[1], now[2], True
     )
-
     sunset = solar_event(
         now[0], now[1], now[2], False
     )
-
     current = now[3] * 60 + now[4]
 
     if sunrise is None or sunset is None:
@@ -134,7 +109,6 @@ def next_solar_event():
             tomorrow[2],
             True
         )
-
         name = "SUNRISE"
 
     if event is None:
@@ -155,8 +129,6 @@ class Main(Activity):
     def onCreate(self):
         print("Main: on create")
         
-        self.ticks = 0
-
         screen = lv.obj()
         screen.set_style_bg_color(
             lv.color_hex(BG), 0
@@ -227,44 +199,26 @@ class Main(Activity):
         )
 
         self.setContentView(screen)
-
         self.update_display()
 
     def update_display(self):
-
         now = time.localtime()
 
         # Clock
-        self.clock.set_text(
-            "{:02d}:{:02d}".format(
-                now[3], now[4]
-            )
-        )
+        self.clock.set_text("{:02d}:{:02d}".format(now[3], now[4]))
 
         # Weekday
-        weekdays = [
-            "Mon.", "Tue.", "Wed.",
-            "Thu.", "Fri.", "Sat.", "Sun."
-        ]
-
+        weekdays = [ "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" ]
         weekday = weekdays[now[6]]
 
         # Battery
         try:
-            battery = int(
-                BatteryManager.get_battery_percentage()
-            )
+            battery = int(BatteryManager.get_battery_percentage())
             battery_text = "{}%".format(battery)
         except Exception:
             battery_text = "--%"
 
-        self.info.set_text(
-            "{} {} · {}".format(
-                weekday,
-                now[2],
-                battery_text
-            )
-        )
+        self.info.set_text("{} {} · {}".format(weekday, now[2], battery_text))
 
         # Sunrise / sunset
         sun, event = next_solar_event()
@@ -273,21 +227,16 @@ class Main(Activity):
         self.sun_label.set_text(event)
 
     def onResume(self, screen):
-
         super().onResume(screen)
 
         def tick(timer):
-            self.ticks += 1
-
-            # Update once per second
             self.update_display()
 
         self.timer = lv.timer_create(
-            tick, 1000, None
+            tick, 10000, None
         )
 
     def onPause(self):
-
         if hasattr(self, "timer"):
             lv.timer_del(self.timer)
 
