@@ -139,64 +139,47 @@ class Main(Activity):
         # Large clock
         self.clock = lv.label(screen)
         self.clock.set_text("00:00")
-        self.clock.set_style_text_color(
-            lv.color_hex(WHITE), 0
-        )
-        # FIXME: 48?
-        self.clock.set_style_text_font(
-            lv.font_montserrat_28, 0
-        )
+        self.clock.set_style_text_color(lv.color_hex(WHITE), 0)
+        self.clock.set_style_text_font(lv.font_montserrat_28, 0)
+        # Scale: 256 = 1x, 384 = 1.5x, 512 = 2x
+        self.clock.set_style_transform_scale_x(1024, 0)
+        self.clock.set_style_transform_scale_y(1024, 0)
+
         self.clock.set_width(lv.pct(100))
         #self.clock.set_style_text_align(lv.TEXT_ALIGN_CENTER, 0)
-        self.clock.align(
-            lv.ALIGN.CENTER, 0, -38
-        )
+        self.clock.align(lv.ALIGN.TOP_MID, 0, 0)
 
         # Date and battery
         self.info = lv.label(screen)
         self.info.set_text("Fri. 1 · --%")
-        self.info.set_style_text_color(
-            lv.color_hex(GREY), 0
-        )
-        self.info.set_style_text_font(
-            lv.font_montserrat_20, 0
-        )
+        self.info.set_style_text_color(lv.color_hex(GREY), 0)
+        self.info.set_style_text_font(lv.font_montserrat_28, 0)
         self.info.set_width(lv.pct(100))
+        self.info.set_style_transform_scale_x(384, 0)
+        self.info.set_style_transform_scale_y(384, 0)
         #self.info.set_style_text_align(lv.TEXT_ALIGN_CENTER, 0)
-        self.info.align(
-            lv.ALIGN.CENTER, 0, 28
-        )
+        self.info.align(lv.ALIGN.CENTER, 0, 18)
 
         # Sunrise / sunset time
         self.sun_time = lv.label(screen)
         self.sun_time.set_text("--:--")
-        self.sun_time.set_style_text_color(
-            lv.color_hex(ORANGE), 0
-        )
+        self.sun_time.set_style_text_color(lv.color_hex(ORANGE), 0)
         # fixme: 32?
-        self.sun_time.set_style_text_font(
-            lv.font_montserrat_28, 0
-        )
+        self.sun_time.set_style_text_font(lv.font_montserrat_28, 0)
+        self.sun_time.set_style_transform_scale_x(384, 0)
+        self.sun_time.set_style_transform_scale_y(384, 0)
         self.sun_time.set_width(lv.pct(100))
         #self.sun_time.set_style_text_align(lv.TEXT_ALIGN_CENTER, 0)
-        self.sun_time.align(
-            lv.ALIGN.CENTER, 0, 105
-        )
+        self.sun_time.align(lv.ALIGN.CENTER, 0, 60)
 
         # Event name
         self.sun_label = lv.label(screen)
-        self.sun_label.set_text("SUNSET")
-        self.sun_label.set_style_text_color(
-            lv.color_hex(GREY), 0
-        )
-        self.sun_label.set_style_text_font(
-            lv.font_montserrat_14, 0
-        )
+        self.sun_label.set_text("???")
+        self.sun_label.set_style_text_color(lv.color_hex(GREY), 0)
+        self.sun_label.set_style_text_font(lv.font_montserrat_14, 0)
         self.sun_label.set_width(lv.pct(100))
         #self.sun_label.set_style_text_align(lv.TEXT_ALIGN_CENTER, 0)
-        self.sun_label.align(
-            lv.ALIGN.CENTER, 0, 145
-        )
+        self.sun_label.align(lv.ALIGN.CENTER, 0, 100)
 
         self.setContentView(screen)
         self.update_display()
@@ -205,7 +188,7 @@ class Main(Activity):
         now = time.localtime()
 
         # Clock
-        self.clock.set_text("{:02d}:{:02d}".format(now[3], now[4]))
+        self.clock.set_text("{:2d}:{:02d}".format(now[3], now[4]))
 
         # Weekday
         weekdays = [ "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" ]
